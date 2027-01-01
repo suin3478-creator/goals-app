@@ -46,6 +46,28 @@ function hoursOk(data, slotId, today) {
 
 const inYear = (data, ymd) => ymd.slice(0, 4) === String(data.year);
 
+// 오늘까지 읽었어야 할 권수와 실제 완독 권수.
+export function booksExpected(data, today) {
+  const s = data.slots.books;
+  const y = data.year;
+  const span = (from, to) => (to < from ? 0 : diffDays(from, to) + 1);
+  const end = today > `${y}-12-31` ? `${y}-12-31` : today;
+  const d1 = span(`${y}-01-01`, end < `${y}-06-30` ? end : `${y}-06-30`);
+  const d2 = span(`${y}-07-01`, end);
+  return Math.floor(d1 / 7 * s.perWeekH1 + d2 / 7 * s.perWeekH2 + EPS);
+}
+export const booksCount = (data, today) => data.books.filter(b => b.finished && inYear(data, b.finished) && b.finished <= today).length;
+
+// 회고 기간이 끝났는데 아직 확인할 가장 최근 달.
+export function latestRetroMonth(data, today) {
+  let latest = null;
+  for (let m = 1; m <= 12; m++) {
+    const ym = `${data.year}-${String(m).padStart(2, '0')}`;
+    if (today > `${nextYM(ym)}-07`) latest = ym;
+  }
+  return latest;
+}
+
 const RULES = {
   exam(data, today) {
     const s = data.slots.exam;
@@ -53,11 +75,7 @@ const RULES = {
     return { ok: hoursOk(data, 'exam', today), achieved: s.result === 'pass' };
   },
   retro(data, today) {
-    let latest = null;
-    for (let m = 1; m <= 12; m++) {
-      const ym = `${data.year}-${String(m).padStart(2, '0')}`;
-      if (today > `${nextYM(ym)}-07`) latest = ym;
-    }
+    const latest = latestRetroMonth(data, today);
     return { ok: !latest || !!data.retros[latest]?.done, achieved: false };
   },
   income(data, today) {
@@ -89,15 +107,7 @@ const RULES = {
     return { ok: !december || !!(s.choice && s.date), achieved: !!s.done };
   },
   books(data, today) {
-    const s = data.slots.books;
-    const y = data.year;
-    const span = (from, to) => (to < from ? 0 : diffDays(from, to) + 1);
-    const end = today > `${y}-12-31` ? `${y}-12-31` : today;
-    const d1 = span(`${y}-01-01`, end < `${y}-06-30` ? end : `${y}-06-30`);
-    const d2 = span(`${y}-07-01`, end);
-    const expected = Math.floor(d1 / 7 * s.perWeekH1 + d2 / 7 * s.perWeekH2 + EPS);
-    const count = data.books.filter(b => b.finished && inYear(data, b.finished) && b.finished <= today).length;
-    return { ok: count >= expected - THRESHOLDS.bookSlack, achieved: false };
+    return { ok: booksCount(data, today) >= booksExpected(data, today) - THRESHOLDS.bookSlack, achieved: false };
   },
   money(data, today) {
     if (ymOf(today) <= `${data.year}-01`) return { ok: true, achieved: false };

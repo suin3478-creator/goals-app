@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { fixture } from './fixture.js';
 import { emptyData } from '../js/defaults.js';
+import { encodeSetup } from '../js/backup.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,10 +63,56 @@ section('홈', async () => {
   await count('[data-section=focus] [data-slot]', 2);
   await count('[data-section=rest] [data-slot]', 7);
   await shot('home-empty');
+  // 비어 있는 값은 홈에서 먼저 묻는다
+  await page.fill('[data-ask=weight] input[name=start]', '80'); await page.fill('[data-ask=weight] input[name=target]', '75');
+  await page.click('[data-ask=weight] button');
+  await until(async () => { const d = await readData(); return d.slots.weight.start === 80 && d.slots.weight.target === 75 && d.days['2027-01-07']?.weight === 80; }, '시작 체중 저장');
+  await count('[data-ask=weight]', 0);
+  await page.fill('[data-ask=saving] input', '50'); await page.click('[data-ask=saving] button');
+  await until(async () => (await readData()).slots.money.savingTarget === 50, '목표 저축액 저장');
+  await count('[data-ask=saving]', 0);
+  // 설정 링크: 비어 있을 때만 적용된다
+  await page.goto(base + 'package.json'); await page.evaluate(() => localStorage.clear());
+  await page.goto('about:blank'); await page.goto(base + '?today=2027-01-07#setup=' + encodeSetup(fixture())); await page.waitForSelector('[data-view=home]');
+  await has('header', 'EX D-164');
+  assert.equal(await page.evaluate(() => location.hash), '');
+  const other = fixture(); other.slots.exam.short = 'ZZ';
+  await page.goto('about:blank'); await page.goto(base + '?today=2027-01-07#setup=' + encodeSetup(other)); await page.waitForSelector('[data-view=home]');
+  await has('header', 'EX D-164');
   await seed(fixture()); await open('?today=2027-01-07');
   await has('header', 'EX D-164');
-  await has('header', '2027년 1월');
-  await has('[data-section=today]', '이번 주 0 / 18시간 · 남은 18시간');
+  await has('header', '1월 집중 · 시험 공부, 체중');
+  await has('[data-section=focus] [data-slot=exam]', '이번 주 0 / 18시간');
+  await has('[data-section=focus] [data-slot=exam] .reason', '어제까지 6시간 부족');
+  await has('[data-section=rest] [data-slot=books]', '이번 달 4권 중 0권');
+  await has('[data-section=next]', '1월 30일');
+  await has('[data-section=next]', '월말 회고');
+  // 홈에서 바로 기록: 시간은 버튼 한 번
+  await has('[data-ask=hours-exam]', '오늘 시험 공부 몇 시간 했나요?');
+  await page.click('[data-ask=hours-exam] button:text-is("2")');
+  await until(async () => (await readData()).days['2027-01-07']?.examHours === 2, '시간 저장');
+  await has('[data-section=focus] [data-slot=exam]', '이번 주 2 / 18시간');
+  assert.equal(await page.getAttribute('[data-ask=hours-exam] button:text-is("2")', 'aria-pressed'), 'true');
+  await page.fill('[data-ask=hours-exam] input[name=hours]', '2.5'); await page.locator('[data-ask=hours-exam] input[name=hours]').blur();
+  await until(async () => (await readData()).days['2027-01-07']?.examHours === 2.5, '직접 입력 저장');
+  await page.fill('[data-ask=hours-exam] input[name=hours]', '30'); await page.locator('[data-ask=hours-exam] input[name=hours]').blur();
+  assert.equal(await page.getAttribute('[data-ask=hours-exam] input[name=hours]', 'aria-invalid'), 'true');
+  assert.equal((await readData()).days['2027-01-07'].examHours, 2.5);
+  await page.click('[data-ask=hours-exam] button:text-is("2")'); await page.click('[data-ask=hours-exam] button:text-is("2")');
+  await until(async () => (await readData()).days['2027-01-07'] === undefined, '다시 누르면 취소');
+  // 체중
+  await has('[data-ask=weight-today]', '오늘 체중은?');
+  await page.fill('[data-ask=weight-today] input', 'abc'); await page.click('[data-ask=weight-today] button');
+  assert.equal(await page.getAttribute('[data-ask=weight-today] input', 'aria-invalid'), 'true');
+  await page.fill('[data-ask=weight-today] input', '89,5'); await page.click('[data-ask=weight-today] button');
+  await until(async () => (await readData()).days['2027-01-07']?.weight === 89.5, '체중 저장');
+  await has('[data-section=focus] [data-slot=weight]', '89.5kg · 목표까지 5.5kg');
+  // 나머지 목표의 추가 버튼은 그 묶음을 연 기록 화면으로 간다
+  await page.click('[data-section=rest] [data-add=books]');
+  await count('[data-view=record]', 1);
+  assert.equal(await page.locator('details').first().getAttribute('data-group'), 'books');
+  assert.equal(await page.locator('details[data-group=books]').getAttribute('open'), '');
+  await open('?today=2027-01-07');
   await has('[data-section=focus] [data-slot=exam] .chip', '주의');
   await has('[data-section=focus] [data-slot=exam]', '기초');
   await count('[data-view=home] button:has-text("가져오기")', 0);
@@ -93,7 +140,8 @@ section('기록', async () => {
   await page.click(SAVE);
   await count('[data-view=home]', 1);
   let d = await readData(); assert.deepEqual(d.days['2027-01-07'], { examHours: 1.5, weight: 79.4 });
-  await has('[data-section=today]', '오늘 기록 완료');
+  assert.equal(await page.inputValue('[data-ask=weight-today] input'), '79.4');
+  assert.equal(await page.getAttribute('[data-ask=hours-exam] button:text-is("1.5")', 'aria-pressed'), 'true');
   // 다시 열면 값이 채워져 있고, 지우고 저장하면 없어진다
   await open('?today=2027-01-07#/record');
   assert.equal(await page.inputValue('[data-group=weight] input'), '79.4');

@@ -37,9 +37,9 @@ export function render(ctx) {
   const lastWeight = Object.keys(data.days).filter(d => d < date && typeof data.days[d].weight === 'number').sort().pop();
   const moneyMonth = () => data.money[el.month.value] || {};
   const el = {
-    examNote: text('examNote', day.examNote || '', { 'aria-label': '진도', placeholder: '진도' }),
+    examNote: text('examNote', day.examNote || ''),
     weight: num('weight', day.weight, { 'aria-label': slots.weight.name, placeholder: lastWeight ? String(data.days[lastWeight].weight) : '' }),
-    certNote: text('certNote', day.certNote || '', { 'aria-label': '메모', placeholder: '메모' }),
+    certNote: text('certNote', day.certNote || ''),
     title: text('title'),
     finished: h('input', { type: 'date', name: 'finished', value: date, max: today }),
     note: h('textarea', { name: 'note', rows: '3' }),
@@ -74,20 +74,21 @@ export function render(ctx) {
   for (const k of ['spend', 'saving']) el[k].addEventListener('input', () => el[k].removeAttribute('aria-invalid'));
 
   const bodies = {
-    exam: () => [hoursPicker(state.examHours, v => { state.examHours = v; touched.add('examHours'); }), el.examNote],
-    weight: () => [el.weight],
-    books: () => [field('제목', el.title), field('완독일', el.finished), field('독후감', el.note)],
-    income: () => [field('금액', el.amount), field('메모', el.memo)],
-    money: () => [field('월', el.month), h('div', { class: 'inline' }, field('지출', el.spend), field('저축', el.saving)),
+    exam: () => [h('div', { class: 'label' }, '공부한 시간'), hoursPicker(state.examHours, v => { state.examHours = v; touched.add('examHours'); }), field('진도 (선택)', el.examNote)],
+    weight: () => [field('체중 (kg)', el.weight)],
+    books: () => [field('다 읽은 책 제목', el.title), field('완독일', el.finished), field('독후감', el.note)],
+    income: () => [field('금액 (원, 없으면 0)', el.amount), field('한 일', el.memo)],
+    money: () => [field('월', el.month), h('div', { class: 'inline' }, field('지출 (만원)', el.spend), field('저축 (만원)', el.saving)),
       h('label', { class: 'checkline' }, el.noDebt, h('span', null, '할부·대출·마이너스통장 새로 안 씀'))],
-    cert: () => [hoursPicker(state.certHours, v => { state.certHours = v; touched.add('certHours'); }), el.certNote],
-    career: () => [field('이름', el.careerTitle), field('종류', el.kind), h('label', { class: 'checkline' }, el.careerDone, h('span', null, '완료'))],
+    cert: () => [h('div', { class: 'label' }, '공부한 시간'), hoursPicker(state.certHours, v => { state.certHours = v; touched.add('certHours'); }), field('메모 (선택)', el.certNote)],
+    career: () => [field('자격증, 교육, 산출물 이름', el.careerTitle), field('종류', el.kind), h('label', { class: 'checkline' }, el.careerDone, h('span', null, '완료'))],
   };
 
   const examOver = !!slots.exam.examDate && today > slots.exam.examDate;
   const available = GROUPS.filter(g => !(g === 'exam' && examOver));
   const focus = focusFor(data, ymOf(today)).filter(g => available.includes(g));
-  const open = [...new Set([...focus, 'weight'])];
+  const asked = available.includes(ctx.params.open) ? [ctx.params.open] : [];
+  const open = [...new Set([...asked, ...focus, 'weight'])];
   const order = [...open, ...available.filter(g => !open.includes(g))];
 
   const groups = order.map(g => h('details', { class: 'group', dataset: { group: g }, open: open.includes(g) },
@@ -149,7 +150,7 @@ export function render(ctx) {
   }
 
   return h('section', { class: 'has-savebar', dataset: { view: 'record' } },
-    h('div', { class: 'top' },
+    h('label', { class: 'field', style: 'margin-bottom:14px' }, h('span', null, '기록할 날짜'),
       h('input', { type: 'date', name: 'date', value: date, max: today, 'aria-label': '날짜', onchange: onDate })),
     groups,
     h('div', { class: 'savebar' }, h('button', { class: 'btn primary', type: 'button', onclick: onSave }, '저장')));

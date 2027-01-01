@@ -16,7 +16,7 @@ function monthValue(slotId, s, data, ym) {
   if (slotId === 'weight') return s.weight.first == null ? '-' : `${fmtKg(s.weight.first)} → ${fmtKg(s.weight.last)}`;
   if (slotId === 'books') return `${s.books.count}권`;
   if (slotId === 'income') return `${fmtMoney(s.income.month)}원`;
-  if (slotId === 'money') return s.money.saving == null ? '-' : `저축 ${fmtMoney(s.money.saving)} · 지출 ${fmtMoney(s.money.spend)}`;
+  if (slotId === 'money') return s.money.saving == null ? '-' : `저축 ${fmtMoney(s.money.saving)}만원 · 지출 ${fmtMoney(s.money.spend)}만원`;
   if (slotId === 'retro') return data.retros[ym]?.done ? '작성' : '-';
   return null;
 }

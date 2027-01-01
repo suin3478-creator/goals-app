@@ -1,5 +1,5 @@
 // 오프라인에서도 열리게 파일을 저장해 둔다. 파일을 고치면 CACHE 이름의 숫자를 올린다.
-const CACHE = 'goals-v1';
+const CACHE = 'goals-v2';
 const ASSETS = [
   './',
   './icons/apple-touch-icon.png',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/backup.js',
   './js/dates.js',
   './js/defaults.js',
+  './js/guide.js',
   './js/ics.js',
   './js/status.js',
   './js/store.js',

@@ -19,3 +19,23 @@ export function parseBackup(text) {
   const dates = Object.keys(data.days).sort();
   return { ok: true, data, summary: { days: dates.length, lastDate: dates[dates.length - 1] ?? null } };
 }
+
+// 설정 링크: 데이터를 주소의 # 뒤에 넣을 수 있는 글자로 바꾼다. (# 뒤는 서버로 전송되지 않는다)
+export function encodeSetup(data) {
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function decodeSetup(code) {
+  if (!code || !/^[A-Za-z0-9_-]+$/.test(code)) return null;
+  try {
+    const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+    const text = new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    const r = parseBackup(text);
+    return r.ok ? r.data : null;
+  } catch {
+    return null;
+  }
+}

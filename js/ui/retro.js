@@ -16,9 +16,9 @@ function numberText(id, n) {
   if (id === 'books') return `${n.books.count}권 · 독후감 ${n.books.notes}`;
   if (id === 'income') return `월 ${fmtMoney(n.income.month)}원 · 누적 ${fmtMoney(n.income.year)}원`;
   if (id === 'money') {
-    if (n.money.saving == null && n.money.spend == null) return '-';
+    if (n.money.saving == null && n.money.spend == null && n.money.noDebt == null) return '-';
     const saving = n.money.target == null ? fmtMoney(n.money.saving) : `${fmtMoney(n.money.saving)} / ${fmtMoney(n.money.target)}`;
-    return `저축 ${saving} · 지출 ${dash(n.money.spend == null ? null : fmtMoney(n.money.spend))} · 체크 ${n.money.noDebt ? '예' : '아니오'}`;
+    return `저축 ${saving}만원 · 지출 ${dash(n.money.spend == null ? null : fmtMoney(n.money.spend))}만원 · 할부·대출 ${n.money.noDebt ? '없음' : '있음'}`;
   }
   if (id === 'cert') return `${fmtHours(n.cert.hours)}시간`;
   if (id === 'career') return `진행 ${n.career.open} · 완료 ${n.career.done}`;
@@ -85,8 +85,8 @@ export function renderEdit(ctx) {
   const step = [1, 2, 3].includes(retro.step) ? retro.step : 1;
   const goStep = n => { set({ step: n }); ctx.refresh(); scrollTo(0, 0); };
 
-  const area = (name, label, rows = 3) => h('label', { class: 'field' }, h('span', null, label),
-    h('textarea', { name, rows: String(rows), oninput: e => set({ [name]: e.target.value }) }, retro[name] || ''));
+  const area = (name, label, hint, rows = 3) => h('label', { class: 'field' }, h('span', null, label),
+    h('textarea', { name, rows: String(rows), placeholder: hint, oninput: e => set({ [name]: e.target.value }) }, retro[name] || ''));
 
   let body;
   let buttons;
@@ -94,7 +94,7 @@ export function renderEdit(ctx) {
     body = numbersList(data, retroNumbers(data, ym, today).numbers);
     buttons = [h('button', { class: 'btn primary', type: 'button', onclick: () => goStep(2) }, '다음')];
   } else if (step === 2) {
-    body = h('div', { class: 'body-gap' }, area('keep', '계속할 것'), area('stuck', '막힌 것과 원인'), area('learned', '배운 것 한 줄', 1));
+    body = h('div', { class: 'body-gap' }, area('keep', '계속할 것', '다음 달에도 이어갈 것'), area('stuck', '막힌 것과 원인', '무엇이 막혔고 왜 그랬는지'), area('learned', '배운 것 한 줄', '이번 달에 알게 된 것 하나', 1));
     buttons = [h('button', { class: 'btn', type: 'button', onclick: () => goStep(1) }, '이전'), h('button', { class: 'btn primary', type: 'button', onclick: () => goStep(3) }, '다음')];
   } else {
     let picked = [...(retro.nextFocus || focusFor(data, next))];
@@ -113,9 +113,9 @@ export function renderEdit(ctx) {
       h('input', { type: 'text', autocomplete: 'off', dataset: { first: id }, value: retro.firstWeek?.[id]?.text || '',
         oninput: e => { const fw = get().firstWeek || {}; set({ firstWeek: { ...fw, [id]: { text: e.target.value, done: fw[id]?.done || false } } }); } })));
     body = h('div', { class: 'body-gap' },
-      h('div', { class: 'field' }, h('span', null, '집중 목표'), picks),
-      h('label', { class: 'field' }, h('span', null, '줄이거나 멈출 것'), h('input', { type: 'text', name: 'drop', autocomplete: 'off', value: retro.drop || '', oninput: e => set({ drop: e.target.value }) })),
-      h('h2', { style: 'margin-top:8px' }, '첫 주 행동'), first);
+      h('div', { class: 'field' }, h('span', null, `${monthLabel(next)} 집중 목표 2개`), picks),
+      h('label', { class: 'field' }, h('span', null, '줄이거나 멈출 것'), h('input', { type: 'text', name: 'drop', autocomplete: 'off', placeholder: '하나만', value: retro.drop || '', oninput: e => set({ drop: e.target.value }) })),
+      h('h2', { style: 'margin-top:8px' }, `${monthLabel(next)} 첫 주에 할 행동 (목표마다 하나, 비워도 됨)`), first);
     buttons = [h('button', { class: 'btn', type: 'button', onclick: () => goStep(2) }, '이전'), finish];
 
     function onFinish() {
@@ -130,7 +130,7 @@ export function renderEdit(ctx) {
 
   return h('section', { class: 'has-savebar', dataset: { view: 'retro-edit' } },
     h('a', { class: 'back', href: '#/retro' }, '‹ 회고'),
-    h('div', { class: 'top' }, h('h1', null, `${monthLabel(ym)} 회고`, h('span', { class: 'step' }, `${step} / 3`))),
+    h('div', { class: 'top' }, h('h1', null, `${monthLabel(ym)} 회고`, h('span', { class: 'step' }, `${step} / 3 ${['숫자 점검', '돌아보기', '다음 달'][step - 1]}`))),
     body,
     h('div', { class: 'savebar' }, h('div', { class: 'btn-row' }, buttons)));
 }

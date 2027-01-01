@@ -66,10 +66,10 @@ export function render(ctx) {
       pair(field('주간 시간', input('cert', 'weeklyHours', 'num')), field('접수 마감', input('cert', 'regDeadline', 'date'))),
       check('cert', 'regDone', '접수 완료'),
     ],
-    weight: () => [pair(field('시작', input('weight', 'start', 'num')), field('목표', input('weight', 'target', 'num')))],
+    weight: () => [pair(field('시작 (kg)', input('weight', 'start', 'num')), field('목표 (kg)', input('weight', 'target', 'num')))],
     trip: () => [pair(field('종류', choice('trip')), field('날짜', input('trip', 'date', 'date'))), field('선택지', input('trip', 'options', 'list'))],
     books: () => [pair(field('상반기 주당 권수', input('books', 'perWeekH1', 'num')), field('하반기 주당 권수', input('books', 'perWeekH2', 'num')))],
-    money: () => [field('월 목표 저축액', input('money', 'savingTarget', 'num'))],
+    money: () => [field('월 목표 저축액 (만원)', input('money', 'savingTarget', 'num'))],
   };
   const slotCards = SLOT_IDS.map(id => h('div', { class: 'card', dataset: { slot: id } },
     h('div', { class: 'body-gap' }, field('이름', input(id, 'name')), extra[id]?.())));
@@ -123,11 +123,12 @@ export function render(ctx) {
     fileInput, importBox,
     localStorage.getItem(BROKEN_KEY) != null && h('button', { class: 'btn block', type: 'button', style: 'margin-top:8px',
       onclick: () => shareOrDownload('goals-old.txt', localStorage.getItem(BROKEN_KEY), 'text/plain') }, '이전 기록 내보내기'),
-    focusMonths.length > 0 && h('div', { class: 'section', style: 'margin-top:18px' }, h('h2', null, '집중 목표'), h('div', { class: 'card' }, h('div', { class: 'body-gap' }, focusMonths.map(focusBlock)))),
-    h('div', { class: 'section' }, h('h2', null, '캘린더'), h('div', { class: 'card' }, h('div', { class: 'body-gap' },
+    focusMonths.length > 0 && h('div', { class: 'section', style: 'margin-top:18px' }, h('h2', null, '집중 목표 (달마다 2개)'), h('div', { class: 'card' }, h('div', { class: 'body-gap' }, focusMonths.map(focusBlock)))),
+    h('div', { class: 'section' }, h('h2', null, '캘린더로 보내기'), h('div', { class: 'card' }, h('div', { class: 'body-gap' },
+      h('div', { class: 'note' }, '시험일, 월말 회고, 접수 마감이 들어갑니다. 받은 파일을 PC 네이버 캘린더에서 가져옵니다.'),
       h('div', { class: 'inline' }, calCheck('dailyReminder', '매일 기록 알림'), calTime('reminderTime', '알림 시각')),
       h('div', { class: 'inline' }, calCheck('studyBlocks', '공부 시간'), calTime('studyTime', '시작 시각')),
       h('label', { class: 'checkline' }, expand, h('span', null, '반복을 낱개로')),
       h('button', { class: 'btn', type: 'button', onclick: () => shareOrDownload('goals-calendar.ics', buildIcs(ctx.data, { now: new Date(), expandRepeats: expand.checked }), 'text/calendar') }, '캘린더 파일')))),
-    h('div', { class: 'section' }, h('h2', null, '목표'), slotCards));
+    h('div', { class: 'section' }, h('h2', null, '목표별 이름과 기준'), slotCards));
 }

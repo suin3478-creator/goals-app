@@ -1,4 +1,5 @@
-import { load, save } from './store.js';
+import { load, save, isEmpty } from './store.js';
+import { decodeSetup } from './backup.js';
 import { todayYMD } from './dates.js';
 import * as home from './ui/home.js';
 import * as record from './ui/record.js';
@@ -7,6 +8,13 @@ import * as retro from './ui/retro.js';
 import * as settings from './ui/settings.js';
 
 let data = load();
+
+// 설정 링크(#setup=...)로 열었고 아직 비어 있으면 그 설정으로 시작한다.
+if (location.hash.startsWith('#setup=')) {
+  const setup = decodeSetup(location.hash.slice(7));
+  if (setup && isEmpty(data)) { data = setup; save(data); }
+  history.replaceState(null, '', location.pathname + location.search);
+}
 const query = new URLSearchParams(location.search);
 // 확인용: 주소에 ?today=YYYY-MM-DD 를 붙이면 그 날짜로 본다.
 const today = () => (/^\d{4}-\d{2}-\d{2}$/.test(query.get('today') || '') ? query.get('today') : todayYMD());
@@ -16,6 +24,7 @@ function route() {
   const [a, b, c] = parts;
   if (!a) return { tab: 'home', view: home.render, params: {} };
   if (a === 'record') return { tab: 'record', view: record.render, params: { date: b } };
+  if (a === 'add') return { tab: 'record', view: record.render, params: { open: b } };
   if (a === 'goal') return { tab: 'home', view: goal.render, params: { slotId: b } };
   if (a === 'retro' && b && c === 'edit') return { tab: 'retro', view: retro.renderEdit, params: { ym: b } };
   if (a === 'retro') return { tab: 'retro', view: retro.render, params: { ym: b } };
